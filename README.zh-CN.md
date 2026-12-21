@@ -78,22 +78,17 @@ fieldforge sample -c configs/eval/dng.yaml --ckpt FieldForge-MP20-PT.pt \
 
 采样时出现忽略评测专用参数的警告是正常的。`sample` 从检查点读取 RF 步数，不使用评测配置里的 `rf_aa_coords`。要运行 AA4 评测，请使用 `fieldforge eval`。
 
-使用 `eval` 或 `sample` 时，可以用 `--ckpt PATH` 指定可信的本地检查点，也可以用 `--model PATH_IN_REPO` 指定 [FieldQuantum/FieldForge](https://huggingface.co/FieldQuantum/FieldForge) 中可信的 `.pt` 文件。请使用仓库文件列表中显示的相对路径，并确保有读取权限。下载的文件会缓存在本地。两个选项同时出现时，`--ckpt` 优先。
+使用 `eval` 或 `sample` 时，可以用 `--ckpt PATH` 指定可信的本地检查点，也可以用 `--model NAME` 指定 [FieldQuantum/FieldForge](https://huggingface.co/FieldQuantum/FieldForge) 中可信的 `.pt` 文件。请使用下表中的模型别名或完整文件名，并确保有读取权限。下载的文件会缓存在本地。两个选项同时出现时，`--ckpt` 优先。
 
-以下六个 DNG 检查点均使用 `--set sample_mode=regular`。
+以下三个 MP-20 DNG 检查点均使用 `--set sample_mode=regular`。
 
 | 模型别名 | Hugging Face 文件 |
 | --- | --- |
 | `ff-dng-mp20` | `FieldForge-MP20-PT.pt` |
 | `ff-dng-mp20-sft` | `FieldForge-MP20-PT-SFT.pt` |
 | `ff-dng-mp20-sft-rl` | `FieldForge-MP20-PT-SFT-RL.pt` |
-| `ff-dng-alex-mp20` | `FieldForge-AlexMP20-PT.pt` |
-| `ff-dng-alex-mp20-sft` | `FieldForge-AlexMP20-PT-SFT.pt` |
-| `ff-dng-alex-mp20-sft-rl` | `FieldForge-AlexMP20-PT-SFT-RL.pt` |
 
-这六份文件只包含推理权重。需要独立 EMA 状态的 RL 训练脚本应使用原始训练检查点。
-
-公开的 Alex-MP-20 RL 检查点与论文评测使用的版本不同。
+这些文件只包含推理权重。需要独立 EMA 状态的 RL 训练脚本应使用原始训练检查点。
 
 ## 1. 训练
 

@@ -93,26 +93,21 @@ Find the CIF files in `outputs/sample/quickstart/cifs/`. This CPU example needs 
 Warnings about skipped evaluation keys are expected. `sample` reads the RF step count from the checkpoint and ignores `rf_aa_coords` in the evaluation YAML. Use `fieldforge eval` for AA4 evaluation.
 
 For `eval` and `sample`, use `--ckpt PATH` for a trusted local checkpoint or
-`--model PATH_IN_REPO` for a trusted `.pt` file in
+`--model NAME` for a trusted `.pt` file in
 [FieldQuantum/FieldForge](https://huggingface.co/FieldQuantum/FieldForge).
-Use the exact relative path shown in the repository's file list. Hub access
+Pass a model alias or the exact filename from the table below. Hub access
 requires permission to read the file. Downloads are cached locally.
 If both options are supplied, `--ckpt` takes precedence.
 
-Use `--set sample_mode=regular` for all six DNG checkpoints.
+Use `--set sample_mode=regular` for the three MP-20 DNG checkpoints below.
 
 | Model alias | Hugging Face file |
 | --- | --- |
 | `ff-dng-mp20` | `FieldForge-MP20-PT.pt` |
 | `ff-dng-mp20-sft` | `FieldForge-MP20-PT-SFT.pt` |
 | `ff-dng-mp20-sft-rl` | `FieldForge-MP20-PT-SFT-RL.pt` |
-| `ff-dng-alex-mp20` | `FieldForge-AlexMP20-PT.pt` |
-| `ff-dng-alex-mp20-sft` | `FieldForge-AlexMP20-PT-SFT.pt` |
-| `ff-dng-alex-mp20-sft-rl` | `FieldForge-AlexMP20-PT-SFT-RL.pt` |
 
-These six files contain inference weights only. RL recipes that require a separate EMA state need the original training checkpoint.
-
-The released Alex-MP-20 RL checkpoint differs from the one evaluated in the paper.
+These files contain inference weights only. RL recipes that require a separate EMA state need the original training checkpoint.
 
 ## 1. Training
 

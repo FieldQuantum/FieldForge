@@ -1,0 +1,10 @@
+# Same DNG objective and global batch (2 x 64). Keep the optimizer and
+# compilation settings fixed across runs when comparing training trajectories.
+_base_: dng.yaml
+
+optim:
+  compile_blocks: true
+  fused_adamw: true
+
+output_dir: outputs/train_dng/dng_FF_fast
+wandb_name: rf_FF_fast

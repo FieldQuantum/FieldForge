@@ -1,0 +1,12 @@
+target-version = "py312"
+line-length = 100
+
+[lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = [
+    "E501",   # line length is the formatter's job; not reported separately
+    "B008",   # function calls in default arguments -- common and harmless in torch code
+]
+
+[lint.per-file-ignores]
+"__init__.py" = ["F401"]   # re-exports in package shells

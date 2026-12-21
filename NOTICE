@@ -1,0 +1,171 @@
+FieldForge
+Copyright (c) 2026 FieldForge Contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+FieldForge is a derivative work of the Crystalite codebase and additionally
+incorporates or adapts code from several other open-source projects. The
+required attribution notices are reproduced below.
+
+================================================================================
+1. Crystalite
+================================================================================
+
+FieldForge originated as a fork of Crystalite and retains substantial portions
+of its model, data, and evaluation code.
+
+    Project: Crystalite
+    Source:  https://github.com/joshrosie/crystalite
+    Paper:   Hadzi Veljkovic, Rosenthal, Loncaric, van de Meent.
+             "Crystalite: A Lightweight Transformer for Efficient Crystal
+             Modeling." arXiv:2604.02270
+    License: MIT
+
+    MIT License
+
+    Copyright (c) 2026 Joshua Rosenthal
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+================================================================================
+Datasets and pretrained models
+================================================================================
+
+None of the artifacts below are bundled or redistributed by this project; they
+are fetched from their original publishers at setup time and remain under their
+own licenses.
+
+    MP-20
+      Introduced by CDVAE (see section 2) as a filtered subset of the
+      Materials Project. Fetched from the ADiT release:
+      https://huggingface.co/datasets/chaitjo/MP20_ADiT
+      Train/val/test splits are reproduced locally by
+      `src/fieldforge/core/datasets/split_mp20.py` (contiguous, 27138/9046/9045).
+
+    MPTS-52
+      Introduced by DiffCSP (see section 3) as a time-based split of the
+      Materials Project. Fetched from the DiffCSP repository:
+      https://github.com/jiaor17/DiffCSP/tree/main/data/mpts_52
+
+    Alex-MP-20
+      Derived from the Alexandria database combined with MP-20. Fetched from:
+      https://huggingface.co/datasets/OMatG/Alex-MP-20
+      Distributed there as parquet; `download.py` rebuilds the `cif` column
+      locally from cell/positions/atomic_numbers via pymatgen.
+
+    MP phase diagram (2023-02-07-ppd-mp.pkl)
+      Required by thermo/e-above-hull evaluation. NOT fetched by
+      `fieldforge download` — obtain it from Matbench Discovery v1.0.0:
+      https://figshare.com/articles/dataset/Matbench_Discovery_v1_0_0/22715158
+      (file 40344436). Subject to that project's own license and citation
+      requirements; this repository neither bundles nor redistributes it.
+
+    CHGNet pretrained model (thermo relaxation backend, default)
+      Machine-learning interatomic potential used by `--thermo_mlip chgnet`
+      (the default). Not bundled: `CHGNet.load()` fetches the weights shipped
+      with the `chgnet` package (a declared pip dependency).
+      https://github.com/CederGroupHub/chgnet
+
+    NequIP-OAM-L v0.1 (thermo relaxation backend, optional)
+      Machine-learning interatomic potential used by
+      `--thermo_mlip nequip`. Not bundled: `nequip-compile
+      mir-group/NequIP-OAM-L:0.1` pulls the weights from the nequip model zoo.
+      https://www.nequip.net/models/mir-group/NequIP-OAM-L:0.1
+      Subject to its publisher's license.
+
+    Underlying data sources:
+      Materials Project  https://next-gen.materialsproject.org/
+      Alexandria         https://alexandria.icams.rub.de/
+      Matbench Discovery https://matbench-discovery.materialsproject.org/
+
+================================================================================
+2. CDVAE
+================================================================================
+
+Crystal construction, validity checks, and reconstruction (CSP match-rate /
+RMS) metrics are adapted from CDVAE. Affected files include
+`src/fieldforge/core/datasets/preprocessing_utils.py`,
+`src/fieldforge/core/metrics/crystal.py`, and
+`src/fieldforge/core/metrics/csp.py`.
+
+    Project: CDVAE (Crystal Diffusion Variational Autoencoder)
+    Source:  https://github.com/txie-93/cdvae
+    License: MIT
+    Copyright (c) 2021 Tian Xie, Xiang Fu
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+================================================================================
+3. DiffCSP
+================================================================================
+
+Parts of the crystal preprocessing pipeline in
+`src/fieldforge/core/datasets/preprocessing_utils.py` are adapted from DiffCSP.
+
+    Project: DiffCSP
+    Source:  https://github.com/jiaor17/DiffCSP
+    License: MIT
+    Copyright (c) 2023 Rui Jiao
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+================================================================================
+4. fairchem
+================================================================================
+
+The lattice-parameter-to-matrix conversion in
+`src/fieldforge/core/datasets/preprocessing_utils.py` follows the
+implementation in fairchem.
+
+    Project: fairchem
+    Source:  https://github.com/FAIR-Chem/fairchem
+    License: MIT
+    Copyright (c) Meta Platforms, Inc. and affiliates.

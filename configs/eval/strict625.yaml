@@ -1,0 +1,47 @@
+# configs/eval/strict625.yaml
+# Local evaluation segment of the RL paper's strict-625 protocol: one ckpt generates
+# 2500 structures, NequIP pre-relaxes 650 of them, and the relaxed CIFs land in
+# <report_dir>/<run_name>/relaxed_samples/.
+# scripts/rl/evaluation/engine then deterministically takes exactly 625 of them and
+# hands them to LeMat-GenBench (MACE-only, no second relaxation) to score
+# SUN/MSUN/stability -- that step is not part of fieldforge eval, and the paper
+# numbers come from it; the metrics.json produced by this config is for diagnostics
+# only.
+#
+# The relaxation-pool definition is the same as dng.yaml: the first thermo_count
+# constructible structures (the generation order is itself an i.i.d. draw, so no
+# further random selection is made).
+#
+# Caller: scripts/rl/evaluation/engine/bash/eval_local_ckpt.sh, which passes --ckpt
+# and sample_seed / rf_aa_coords / sample_mode / report_dir / run_name per candidate,
+# plus the external asset paths (data_root / nequip_compile_path / thermo_ppd_mp).
+# Checkpoint selection uses AA4 and the reported numbers are evaluated separately at
+# AA0 (see docs/rl/evaluation.md); rf_aa_coords here is only the default, and the
+# engine overrides it explicitly every time.
+
+dataset_name: mp20
+num_samples: 2500
+sample_seed: 21793
+sample_mode: regular      # RL iteration ckpts store no EMA weights; when evaluating the SFT backbone the engine passes ema
+rf_num_steps: 150
+rf_aa_coords: 4
+rf_aa_lattice: 0.0
+
+thermo_count: 650
+thermo_relax_steps: 200
+thermo_mlip: nequip
+nequip_relax_mode: batch
+nequip_cell_filter: frechet
+nequip_compile_path: "data/mlip/nequip/*.nequip.pt2"
+thermo_ehull_method: mp2020_like
+thermo_ppd_mp: data/mp20/hull/2023-02-07-ppd-mp.pkl
+
+# No noise injection at sampling time (same as dng.yaml).
+rf_stochastic_eta_type: 0.0
+rf_stochastic_eta_frac: 0.0
+rf_stochastic_eta_lat: 0.0
+rf_stochastic_t_min: 0.05
+rf_stochastic_t_max: 0.95
+
+save_all_relaxed: true
+compute_wasserstein: false

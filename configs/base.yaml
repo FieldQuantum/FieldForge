@@ -1,0 +1,102 @@
+# configs/base.yaml
+#
+# The part that is verbatim-identical between the DNG and CSP main lines. Changing
+# anything here affects every main line at once.
+# Taken as the intersection of the main lines' historical training scripts (those .sh
+# files were not shipped with the repository; here the configs are authoritative;
+# only the flags actually passed to the training entrypoint were compared, excluding
+# the torchrun launcher arguments --nproc_per_node/--master_port and excluding flags
+# whose values differ between main lines -- those stay in
+# train/{dng,csp_mp20,csp_mpts}.yaml, each in its own file).
+# The single source of truth for flag semantics is src/fieldforge/core/_config.py::build_parser.
+#
+# Design shared by both main lines:
+#   - GEM (Geometry Enhancement Module): distance bias + edge RBF bias + noise gate;
+#     `--pbc_radius 1` does minimum-image expansion.
+#   - Coordinate 3D-RoPE (`--coord_pos_mode rope`) replaces the absolute Fourier
+#     coordinate embedding; `--coord_embed_mode/--coord_n_freqs` are ignored under
+#     rope and are kept only for readable alignment.
+#   - Sandwich-norm stabilizes deep / long training runs.
+#   - Rectified Flow objective: `--rf_time_map logit` maps t into logit space before
+#     feeding TimeEmbedder; `--rf_t_dist logit_normal` samples t (same as SD3);
+#     `--rf_whiten lat` whitens the lattice channels; `--rf_frac_path lattice` makes
+#     the fractional coordinates follow torus geodesics under the lattice metric
+#     (81% of the MP-20 training cells are non-orthogonal);
+#     `--rf_zero_centroid_velocity` projects the velocity field onto the zero-centroid gauge.
+#   - Training-time path noise injection `--rf_train_noise_{frac,lat}`, envelope 4t(1-t)·sqrt(1/N).
+#     ⚠ Noise is injected only during training; sampling/generation injects none
+#     (--rf_stochastic_eta_* = 0 in every eval config).
+#   - `--skip_nonfinite_step true`: skip optimizer.step() when loss/grad is non-finite,
+#     so NaNs never contaminate the AdamW state.
+#   - `--ema_decay 0.9999` + `--sample_mode ema`: **evaluation always uses the EMA
+#     weights**, not the regular weights (both main lines sample this way during
+#     training; the offline eval configs also set sample_mode to ema, see
+#     ../eval/{dng,csp_mp20,csp_mpts}.yaml -- this is one protocol spanning training
+#     and evaluation, not a training-only setting; the trick list at the top of the
+#     CSP configs records it as B8).
+
+data:
+  data_root: data/mp20
+  dataset_name: mp20
+  nmax: 20
+  num_workers: 4
+
+model:
+  n_layers: 14
+  n_heads: 16
+  dropout: 0.0
+  attn_dropout: 0.0
+  coord_pos_mode: rope
+  coord_embed_mode: fourier
+  coord_n_freqs: 32
+  pbc_radius: 1
+  use_distance_bias: true
+  use_edge_bias: true
+  edge_bias_n_freqs: 12
+  edge_bias_hidden_dim: 256
+  edge_bias_n_rbf: 32
+  use_noise_gate: true          # same polarity as the default, see pitfall ① in the task-13 brief; to turn it off write no_noise_gate: true
+  use_sandwich_norm: true
+
+rf:                              # key names stay rf_*: they are the ckpt ABI
+  rf_num_steps: 150
+  rf_time_map: logit
+  rf_t_dist: logit_normal
+  rf_t_mu: 0.0
+  rf_t_sigma: 1.0
+  rf_whiten: lat
+  rf_frac_path: lattice
+  rf_zero_centroid_velocity: true
+  rf_train_noise_frac: 0.20
+  rf_train_noise_lat: 0.40
+
+optim:
+  lr: 2.0e-4
+  weight_decay: 1.0e-2
+  adamw_beta1: 0.9
+  adamw_beta2: 0.95
+  bf16: true
+  ema_decay: 0.9999
+  loss_weights: [2, 50, 20]      # positional [type, frac, lat]; overridden as a whole, not merged element-wise
+  coord_loss_mode: frac_mse
+  skip_nonfinite_step: "true"    # note the quotes: see pitfall ② in the task-13 brief, type=str choices=[true,false]
+
+sampling:
+  atom_count_strategy: empirical
+  sample_mode: ema
+  sample_frequency: 10000
+  sample_count: 2048
+  sample_seed: 123
+  sample_chunk_size: 0
+
+checkpoint:
+  best_ckpt: true
+  ckpt_every: 50000
+
+log:
+  log_every: 50
+  val_every: 500
+  val_batches: 10
+  wandb_project: fieldforge
+
+seed: 123

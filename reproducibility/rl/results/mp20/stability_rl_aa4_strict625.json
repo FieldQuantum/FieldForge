@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "method_id": "mp20-o06-paper-v1",
+  "description": "Historical O06 AA4 strict-625 reference; not a bitwise acceptance threshold.",
+  "protocol": {
+    "aa_coords": 4,
+    "aa_lattice": 0,
+    "sample_seed": 21793,
+    "sample_mode": "regular",
+    "generated": 2500,
+    "relax_requested": 650,
+    "exact_cifs": 625,
+    "rf_steps": 150,
+    "selection": "per seed: Combined, MSUN, Valid, earlier iteration"
+  },
+  "seeds": {
+    "42": {"best_iteration": 20, "checkpoint_sha256": "f9ff71a0f89a55d6a83a513de574b04a97ca43b6a58c253a3085bfa85e5306ad", "valid": 0.9760, "msun": 0.4064, "sun": 0.0368, "combined": 0.4432},
+    "101": {"best_iteration": 40, "checkpoint_sha256": "2ecf978e32369a2b441c9696f0dc1e20a12f18b4904cd7099958d6ff46a197f2", "valid": 0.9664, "msun": 0.4080, "sun": 0.0304, "combined": 0.4384},
+    "157": {"best_iteration": 30, "checkpoint_sha256": "887c8885e518a882ceb039f0cf7288b67d756b7613a71a3825cb0b553a475e84", "valid": 0.9648, "msun": 0.4144, "sun": 0.0496, "combined": 0.4640},
+    "211": {"best_iteration": 20, "checkpoint_sha256": "17a91038f99a6ad323bc089a5d59d3f6989f0aed249d7803ce706b1431bfd937", "valid": 0.9856, "msun": 0.3872, "sun": 0.0480, "combined": 0.4352}
+  },
+  "mean": {"n": 4, "valid": 0.9732, "msun": 0.4040, "sun": 0.0412, "combined": 0.4452}
+}

@@ -1,0 +1,147 @@
+# configs/train/csp_mp20.yaml
+# Final selected MP-20 CSP model (FF_csp_mp20). Together with csp_mpts.yaml it forms
+# the two CSP dataset main lines; both share the same ../base.yaml, and every
+# difference lives in the respective file (see the comparison table at the end of
+# this file).
+#
+# Recipe: d1024 / 14L / 16H / per-layer GEM / one-hot atom encoding,
+#         training noise type-frac-lat = 0 / 0.20 / 0.40, lr 2e-4, warmup 5000,
+#         global batch 256 (4 GPUs × 64), weight decay 1e-1, 2.5M steps cosine
+#         annealing, EMA 0.9999.
+#
+# Reported numbers (final.pt, full test set 9045, 4 seeds full run, sampling side
+# heun 150 steps / rf_readout_t 0.98):
+#   CSP@1   aa10   0.6631 / 0.0322        (original-paper 270M reference 0.6524±.0045 / .0394±.0032)
+#   CSP@20  aa0    0.7468 / 0.0434
+#   ⚠ aa (anti-annealing) is a sampling-side hyperparameter re-swept per ckpt; it is
+#     not part of this recipe and is not written into ../eval/csp_mp20.yaml -- that
+#     file gives the neutral protocol baseline aa=0 / euler / rt=1.0.
+#     CSP@1 and CSP@20 having different optimal aa (10 vs 0) is direct evidence for
+#     "never weld one ckpt's optimal aa into the shared protocol".
+#
+# Where weight_decay 1e-1 (not base.yaml's 1e-2) comes from -- the only
+# "regularization" change in this recipe:
+#   Diagnostics point to a **generalization gap, not underfitting**: the same backbone
+#   gets train MR 0.8430 / RMSE 0.0087 vs. test 0.6598 / 0.0322. All 3 regularizers
+#   tried in the fine-tuning stage were flat or harmful (dropout was harmful because
+#   of the train/inference behavior mismatch), ⇒ regularization only makes sense
+#   **when training from scratch**. Under an equal-budget comparison the wd=1e-1 arm
+#   won, so it became the final choice.
+#
+# The "trick" list -- which are FieldForge's own, which are inherited, which are
+# ruled out:
+#
+#   [A] FieldForge's own selling points
+#   A1. GEM (distance bias + edge RBF bias + noise gate + gem_per_layer): only 32,576
+#       parameters (0.048%); the gain is not bought with capacity. The noise gate is
+#       actually a per-head affine map in logit space, g_h = α_h·logit(t)+β_h
+#       (α=1,β=0 ⟺ g=t, i.e. the initialization); across 11 fully trained ckpts
+#       α∈[0.60,0.78], β>0 -- the gate is live, not an identity.
+#       📌 gem_per_layer is the MP-20-side choice; the MPTS-52 main line
+#       **deliberately leaves it off** (see csp_mpts.yaml).
+#   A2. anti-annealing (aa): the sampler scales the velocity by scale(t)=1+aa·t; it is
+#       a **sampling-time** flag (--rf_aa_coords), never appears in the training
+#       recipe, see ../eval/csp_mp20.yaml.
+#       🚨 --rf_aa_coords (coordinates) and --rf_aa_lattice (lattice) are two
+#       independent knobs; lattice aa showed no discernible effect, and every
+#       historical sweep moved the coordinate one -- do not confuse them.
+#   A3. Continuous atom tokens (subatomic_tokenizer_pca_*): **not used** by either CSP
+#       main line -- on mp20 CSP atomic_number (one-hot) is measurably stronger (all 7
+#       paired MR deltas positive, RMSE mostly negative, sign test ≈p<0.01).
+#       Continuous tokens are what the DNG main line uses; do not mix them up.
+#
+#   [B] Inherited / generic components (not this method's selling points, but
+#        required; removing them costs points; B1-B10 all live in base.yaml --
+#        **B11 is the exception: compile/compile_mode is CSP-only, right here in this
+#        file's optim: block below, and DNG does not enable it** -- do not assume both
+#        main lines use everything labelled "inherited/generic")
+#   B1-B2. RF + logit time map, t~logit_normal(mu=0,sigma=1) (same as SD3);
+#          🚨 both mu/sigma were tried and ruled out: mu=1.5 trades the early end for
+#          the late end (-1.3~-2.1pt on MPTS); sigma=1.6 pulls mass away from the
+#          middle (RMSE +0.024). Leave them alone.
+#   B3-B5. rf_frac_path=lattice (81% of the MP-20 training cells are non-orthogonal;
+#          the Euclidean path takes a detour), rf_zero_centroid_velocity, rf_whiten=lat.
+#   B6. Training-time path noise injection rf_train_noise_frac/lat=0.20/0.40, envelope
+#       4t(1-t)·sqrt(1/N); 🚨 injected only during training, never during
+#       sampling/generation. 📌 On MPTS-52, halving it (0.10/0.20) gained +0.98pt MR
+#       (p=0.0021) and is now that main line's recipe (csp_mpts.yaml) --
+#       **never tried on mp20**, a ready candidate; this recipe still uses 0.20/0.40.
+#   B7. use_sandwich_norm, coord_pos_mode=rope (coordinate RoPE),
+#       coord_embed_mode=fourier + coord_n_freqs=32.
+#   B8. ema_decay=0.9999 + sample_mode=ema -- **evaluation always uses the EMA
+#       weights**. This is a shared protocol across training/evaluation; the full
+#       statement has been moved to the base.yaml header (it is not only training-time
+#       sampling that uses EMA; the offline evaluation in ../eval/csp_mp20.yaml also
+#       pins sample_mode: ema).
+#   B9. loss_weights=[2,50,20], but under --csp the type weight is hard-set to 0 (the
+#       type-loss path is zeroed in train.py), so the effective part is only
+#       frac:lat=50:20=2.5:1; doubling lat to 40 measured -2.50pt, leave it alone.
+#   B10. coord_loss_mode=frac_mse; 🚨 the other option cart_metric_vnorm_com makes
+#        training collapse, measured and rejected (the original-paper ckpt also
+#        measured as frac_mse).
+#   B11. skip_nonfinite_step=true; compile + compile_mode=reduce-overhead
+#        (real 2-GPU DDP run over the full 2.5M steps: 71:35 → 50:09, 1.43x).
+#
+#   [C] ⛔ Ruled out, do not add back
+#   rf_t_mu=1.5 / rf_t_sigma=1.6 / lattice weight 20→40
+#   (--lattice_repr ltri used to be listed here: it diverged in practice, the code has
+#   been removed, and y1 is now the only option) /
+#   --rf_stochastic_eta_* (sampling-time noise injection: MR rises spuriously while
+#   RMSE collapses) / --rf_sb_velocity (a 100% no-op under --csp: it only changes the
+#   type/lat targets, but under CSP the type weight is 0 and the lattice loss never
+#   reads v_target["lat"]).
+#
+# Item-by-item differences vs. csp_mpts.yaml (both inherit the same base.yaml):
+#   field                 csp_mp20        csp_mpts        why it differs
+#   data_root/dataset     data/mp20       data/mpts_52    dataset
+#   nmax                  20 (base)       52              max atoms per cell
+#   gem_per_layer         true            **unset**       on MPTS per-layer GEM is a "sharpening"
+#                                                         change and measured negative on the
+#                                                         denoising backbone
+#   weight_decay          1e-1            1e-2 (base)     the generalization-gap intervention
+#                                                         was only done on mp20
+#   rf_train_noise_frac   0.20 (base)     0.10            MPTS lownoise sweet spot +0.98pt
+#   rf_train_noise_lat    0.40 (base)     0.20            same as above
+#   batch_size×GPUs       64 × 4          128 × 2         global batch is 256 in both
+#   sample_frequency      5000            10000 (base)    only affects monitoring granularity and
+#                                                         wall clock, not the training trajectory
+#   ckpt_every            250000          50000 (base)    mp20 keeps checkpoints only at coarse
+#                                                         100k-scale step marks
+#
+# Auto-resume: resume is not hard-coded -- it is a runtime choice, not part of the recipe.
+#   If a ckpt exists, training resumes; `--set resume=none` forces training from scratch.
+# Multi-GPU: with launcher.nproc_per_node=4, _cli.py re-execs itself as torchrun; no
+#   need to assemble the command by hand.
+
+_base_: ../base.yaml
+
+model:
+  type_encoding: atomic_number
+  d_model: 1024
+  gem_per_layer: true
+
+rf:
+  rf_train_noise_type: 0.0       # the one-hot type channel needs no training noise (0.05 on DNG)
+
+optim:
+  batch_size: 64                 # × nproc_per_node 4 = global 256
+  weight_decay: 1.0e-1           # ⭐ overrides base's 1e-2, see "Where weight_decay 1e-1 comes from" in the header
+  lr_warmup_steps: 5000
+  compile: true
+  compile_mode: reduce-overhead
+
+sampling:
+  sample_frequency: 5000
+
+checkpoint:
+  best_ckpt_selector: auto
+  ckpt_every: 250000
+
+launcher:
+  nproc_per_node: 4
+  master_port: 29874
+
+csp: true
+max_steps: 2500000
+output_dir: outputs/train_csp/FF_csp_mp20
+wandb_name: FF_csp_mp20

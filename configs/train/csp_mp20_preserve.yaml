@@ -1,0 +1,12 @@
+# Keep the MP-20 training graph, AdamW and FP32 DDP reduction.
+# Inherit the original batch, learning rate, validation and sampling schedule.
+_base_: csp_mp20.yaml
+
+sampling:
+  csp_match_workers: 4
+
+checkpoint:
+  async_ckpt: true
+
+output_dir: outputs/train_csp/FF_csp_mp20_preserve
+wandb_name: FF_csp_mp20_preserve

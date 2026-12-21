@@ -1,0 +1,17 @@
+# configs/eval/dng_fast.yaml
+# = configs/eval/dng.yaml + thermo_count 0 (the Fast eval in README section 2,
+# "Evaluation").
+#
+# Skips the slow NequIP relaxation and finishes in minutes: only produces validity /
+# unique / novel / UN / wdist, no thermo stable/metastable and no SUN/MSUN (those
+# fields are only computed when thermo_count > 0; with thermo_count=0 the related
+# metrics are simply missing, not computed as 0 -- know before use that this report
+# inherently has no stability numbers).
+#
+# The rest of the protocol (sample count / seed / rf_num_steps / aa etc.) is exactly
+# the same as the standard evaluation; only the single field thermo_count is
+# overridden, hence it inherits dng.yaml rather than being a separate copy.
+
+_base_: dng.yaml
+
+thermo_count: 0

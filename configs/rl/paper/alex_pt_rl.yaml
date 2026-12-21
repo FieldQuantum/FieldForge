@@ -1,0 +1,42 @@
+schema_version: 1
+name: alex_pt_to_rl_historical_representative
+role: historical PT-to-RL manuscript comparison
+train_launcher: scripts/rl/alex/reproduce_pt_rl.sh
+external_inputs:
+  backbone_env: RAW_BASE
+  backbone_sha256: ed0ab3d896779b6da48daeea1a3393fd4c38e2e654e05442de7db1c8c3d95218
+  data_env: DATA_ROOT
+  nequip_env: NEQUIP
+  phase_diagram_env: PPD
+training:
+  recipe: S1-C015
+  seed: 3
+  initialization: regular
+  iterations: 300
+  batch_size: 64
+  flow_steps: 50
+  learning_rate: 1.0e-4
+  eta: {type: 0.2, fractional: 0.2, lattice: 0.2}
+  kl_coefficient: 1.0e-3
+  reference_refresh_every: 0
+  ppo_clip_epsilon: 0.015
+  inner_epochs: 2
+  credit_timesteps: 8
+  credit_strategy: random
+  gradient_clip: 1.0
+  fractional_log_probability: minimum_image
+  reward_weights:
+    dense_stability: 1.0
+    metastable_event: 2.0
+    stable_event: 0.0
+    creativity: 1.0
+    composition_diversity: 0.5
+    structure_diversity: 0.1
+    composition_validity: 0.5
+evaluation:
+  eval_launcher: scripts/rl/alex/evaluate_pt_rl.sh
+  checkpoint_iteration: 300
+  sample_mode: regular
+  aa_coords: 4
+  aa_lattice: 0
+  protocol: strict-625

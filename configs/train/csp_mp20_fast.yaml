@@ -1,0 +1,12 @@
+# Preserve the MP-20 model, global batch and evaluation schedule.
+_base_: csp_mp20.yaml
+
+optim:
+  fused_adamw: true
+  share_train_edge_features: true
+
+checkpoint:
+  async_ckpt: true
+
+output_dir: outputs/train_csp/FF_csp_mp20_fast
+wandb_name: FF_csp_mp20_fast

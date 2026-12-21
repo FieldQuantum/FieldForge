@@ -1,0 +1,72 @@
+# configs/eval/dng.yaml
+# Standard single-ckpt DNG evaluation (with NequIP relaxation); the single protocol
+# anchor.
+#
+# The repository ships no official metrics.json (see the README for the reproduction
+# path), so this config pins the protocol (sample count / seed / thermo_count / MLIP
+# backend / hull version) so that the metrics.json a user produces matches the
+# paper's protocol by construction. Historically these parameters were stuffed into
+# the report directory name via env variables (e.g. <run>_aa0_2500, see
+# _config.py::derive_report_dir); this config is those defaults themselves.
+#
+# SUN/MSUN metric definition (the only one, finalized 2026-07-23):
+#   relaxation pool = the first thermo_count constructible structures;
+#   stable/metastable = overall rates over the relaxed set; U/N are **recomputed
+#   separately on the post-relaxation pool** (in-pool dedup + novelty against the
+#   training set); SUN/MSUN = number satisfying S∧U∧N simultaneously ÷ total relaxed
+#   (failed relaxations count as unstable in the denominator).
+#   Confirm via meta.sun_definition == relaxed_pool_intersection in metrics.json.
+#   Top-level unique/novel/un_rate are full-batch generation-side metrics and are
+#   not to be mixed with the in-pool U/N.
+#   ⚠ Historical results under outputs/eval_dng/old_eval/ use the old product
+#     definition and must not be compared with the metrics.json produced by this
+#     config -- their meta.sun_definition differs; the numbers look like the same
+#     metric but are not the same algorithm.
+#
+# 🚨 TMPDIR must be on a large-capacity partition: NequIP needs a temporary directory
+#    to unpack the .pt2, and the system default /tmp fills up frequently; once full
+#    it reports "Could not find a NequIP compiled model" (highly misleading; the real
+#    cause is a full disk).
+# 🚨 Noise is added only during training; sampling/generation never injects noise
+#    (rf_stochastic_eta_* below are all 0; on a clean model eta>0 only blurs the
+#    geometry and drops validity).
+#
+# Not written here (runtime / instance-specific, not part of the protocol):
+# checkpoint, train_output_dir, report_dir, run_name -- passed by the caller per
+# ckpt (in future `fieldforge eval --ckpt` or `--set`), not baked into the shared
+# protocol.
+
+num_samples: 10000
+sample_seed: 42
+rf_num_steps: 150
+rf_aa_coords: 4          # anti-annealing: at sampling time scale the frac drift by scale(t)=1+aa*t
+# ⚠ This is the **reported-numbers protocol**, not an "off" state. Measured cost and
+# benefit of aa=4 relative to aa=0:
+#   benefit  MSUN +0.05 / SUN +0.006 / stable +0.016 / metastable +0.09 /
+#            valid +0.024 / E-above-hull -0.026
+#   cost     novel -0.054 / U.N. -0.060 / wdist worse across the board (element
+#            frequency 0.64→1.12, density 0.115→0.228, nearly doubled)
+# Evidence: 13 ckpts across two independent training runs -- dng_FF at
+# 2.0M/2.4M/2.5M and the reproduction run dng_repro2 at 1.5M~1.95M -- aa4's MSUN is
+# higher than aa0's on every one of them, not a tuning result on a single ckpt.
+# For an aa-off control: --set rf_aa_coords=0 (remember to change run_name too,
+# otherwise it overwrites).
+# 🚨 If the paper also reports a wdist table, both tables must use the same aa value,
+#    otherwise the protocol is inconsistent.
+
+thermo_count: 2500
+thermo_mlip: nequip
+nequip_relax_mode: batch
+nequip_cell_filter: frechet
+nequip_compile_path: "data/mlip/nequip/*.nequip.pt2"
+thermo_ehull_method: mp2020_like
+thermo_ppd_mp: data/mp20/hull/2023-02-07-ppd-mp.pkl
+
+# No noise injection at sampling time (see 🚨 above) -- the training-time noise
+# injection recipe is rf_train_noise_* in ../train/{dng,csp_mp20,csp_mpts}.yaml; the
+# two are completely separate sets of switches, do not confuse them.
+rf_stochastic_eta_type: 0.0
+rf_stochastic_eta_frac: 0.0
+rf_stochastic_eta_lat: 0.0
+rf_stochastic_t_min: 0.05
+rf_stochastic_t_max: 0.95

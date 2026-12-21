@@ -1,0 +1,42 @@
+schema_version: 1
+name: alex_pt_sft_rl_paper_representative
+role: final Alex PT-to-SFT-to-RL manuscript route
+train_launcher: scripts/rl/alex/reproduce_pt_sft_rl.sh
+external_inputs:
+  backbone_env: BASE
+  backbone_sha256: d97dfbb9177b40cfde96dde05c3b52255f9beac8130db34de34da210d8c173d8
+  data_env: DATA_ROOT
+  nequip_env: NEQUIP
+  phase_diagram_env: PPD
+training:
+  recipe: DNG-O07
+  seed: 2
+  initialization: ema
+  iterations: 300
+  paper_checkpoint_iteration: 150
+  batch_size: 96
+  flow_steps: 50
+  learning_rate: 8.0e-5
+  eta: {type: 0.25, fractional: 0.25, lattice: 0.25}
+  kl_coefficient: 5.0e-4
+  reference_refresh_every: 5
+  ppo_clip_epsilon: 0.03
+  inner_epochs: 1
+  credit_timesteps: 25
+  credit_strategy: stratified
+  gradient_clip: 2.0
+  fractional_log_probability: minimum_image
+  reward_weights:
+    dense_stability: 1.0
+    metastable_event: 2.0
+    stable_event: 1.0
+    creativity: 1.5
+    composition_diversity: 1.0
+    structure_diversity: 0.25
+    composition_validity: 1.0
+evaluation:
+  eval_launcher: scripts/rl/alex/evaluate_pt_sft_rl.sh
+  sample_mode: regular
+  aa_coords: 10
+  aa_lattice: 0
+  protocol: 10-seed x 250 relaxed structures

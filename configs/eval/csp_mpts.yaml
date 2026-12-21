@@ -1,0 +1,60 @@
+# configs/eval/csp_mpts.yaml
+# Standard match rate / RMS evaluation protocol for MPTS-52 CSP. Together with
+# csp_mp20.yaml it is one protocol instantiated on two datasets; the only difference
+# is data_root / dataset_name (see the end of the file).
+#
+# The output directory is `--set output_dir=...` (**not** --report_dir -- report_dir
+# is for DNG evaluation only; the two parsers do not know each other's flags, and a
+# wrong name does not error, it just silently has no effect).
+#
+# match_workers only affects the parallelism of the StructureMatcher stage and no
+# metric value (the parallel result is bit-identical to the serial one: each (i,j)
+# match is independent with no cross-iteration state); 16 is just an adequate default
+# throughput, not an anchor in the "protocol" sense.
+#
+# ⚠ Deliberately left out: aa (anti-annealing), solver, readout_t.
+#   The reported numbers in the ../train/csp_mpts.yaml header used heun 150 steps /
+#   rf_readout_t 0.98, and CSP@1 and CSP@20 have **different** optimal aa (14 vs 12)
+#   -- same ckpt, same protocol, yet the optimal aa changes with k, which shows that
+#   aa is a hyperparameter re-swept per ckpt (per k), not a fixed protocol of this
+#   pipeline. Welding the optimal aa from one sweep into the shared config would
+#   degrade the "protocol" into "the optimum of this one ckpt at this one k", and
+#   other ckpts using this config would be biased by it.
+#   So what is given here is the deterministic neutral baseline aa=0 (anti-annealing
+#   off), rf_solver=euler (first order), rf_readout_t=1.0 (integrate to the end),
+#   consistent with the parser defaults of eval_csp.py. To reproduce the headline
+#   numbers, re-sweep aa yourself following the values recorded in the
+#   ../train/csp_mpts.yaml header.
+#
+# Not written here (runtime / instance-specific): checkpoint, train_output_dir,
+# output_dir, index_start/limit (for GPU sharding only) -- passed by the caller per
+# ckpt/shard. After the shards finish, merge with
+# `python -m fieldforge.core.scripts.merge_csp_shards` (match_rate is weighted by
+# question count, RMS by matched count; the two differ, and merging them wrong
+# silently biases the number).
+#
+# nmax is deliberately not written: the eval_csp.py parser does not register --nmax
+# at all; it is inherited from the ckpt's model_args. Writing it would only make
+# config_to_args warn about an "unknown key", giving the false impression of
+# "configured but not taking effect".
+#
+# csp: true is CLI routing metadata, not a real flag -- components/eval_csp.py's
+# build_parser() itself does not register --csp (CSP identity is implied by "which
+# entrypoint is invoked", see Global Constraint 10). _cli.py's _parser_for() relies
+# on _flatten(cfg).get("csp") to decide between the eval_dng and eval_csp parsers;
+# without this key, the remaining fields of this file alone (split/topk_list/
+# match_workers etc.) would be misrouted to DNG evaluation, and config_to_args would
+# quietly skip them as "keys unknown to that parser" with a warning instead of an
+# error -- the mistake would be swallowed, unlike the "a crash is a crash" rule in
+# docs/DEVELOPMENT.md (Repository conventions). When fed to eval_csp's
+# build_parser() this key is likewise skipped + warned and produces no real
+# argument -- it does not change the set of flags actually passed to eval_csp.py.
+csp: true
+
+data_root: data/mpts_52
+dataset_name: mpts_52
+split: test
+topk_list: [1, 20]
+match_workers: 16
+sample_mode: ema
+sample_seed: 123

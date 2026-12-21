@@ -1,0 +1,67 @@
+# configs/train/dng.yaml
+# DNG main line, the current best recipe (the VERSION=FF recipe from the historical
+# training scripts; those .sh files were not shipped with the repository, and this
+# config is the authoritative form of that recipe).
+#
+# Motivation (header comment of the original script, condensed):
+#   FF = the FF_ablation-norope recipe + coordinate 3D-RoPE replacing the absolute
+#   coordinate embedding (single-variable comparison).
+#   The main line originally had two sources of positional information: ① the
+#   absolute Fourier coordinate embedding (additive token embedding, not
+#   translation-invariant); ② the GEM attention bias (already relative Δf, includes
+#   the lattice metric + noise gating, see base.yaml).
+#   Crystal fractional coordinates carry a translational gauge freedom from the
+#   choice of origin, so ideally the positional encoding should be relative /
+#   periodic / translation-invariant. This version replaces ① with coordinate 3D-RoPE
+#   (rotate q/k, frequencies at integer multiples of 2π → periodic, seamless wrap,
+#   atom-atom logits depend only on Δf and are translation-invariant); GEM ② is kept
+#   fully intact (see coord_pos_mode: rope in base.yaml).
+#
+#   ⚠ Watch out: GEM already supplies one copy of relative geometry, so the RoPE gain
+#   is uncertain; this is a clean single-variable comparison experiment, focus on
+#   MSUN / comp_valid / validity / wdist. The lattice token has no coordinates and is
+#   not rotated (identity); lattice↔atom interactions still keep an absolute-position
+#   dependence (known limitation, acceptable).
+#
+#   Training: 2 GPUs, batch_size 64 per GPU (128 global), lr 2e-4, max_steps 2.5M.
+#   MiAd (mirage infusion: padding positions act as a learnable mirage atom type, see
+#   the help of --use_mirage_infusion) and sandwich-norm are the same as
+#   FF_ablation-norope.
+#
+# Auto-resume: `fieldforge train -c configs/train/dng.yaml` resumes directly from the
+#              latest step_*.pt; add `--set resume=none` to force retraining. This
+#              yaml does not hard-code resume -- it is a runtime choice, not part of
+#              the recipe.
+
+_base_: ../base.yaml
+
+model:
+  type_encoding: subatomic_tokenizer_pca_16
+  d_model: 512
+  use_mirage_infusion: true
+
+rf:
+  rf_train_noise_type: 0.05      # on DNG the type channel also gets training noise; on CSP it is 0 (one-hot needs none)
+
+optim:
+  batch_size: 64
+  lr_warmup_steps: 2000
+
+checkpoint:
+  best_ckpt_selector: dng_sample_msun
+  async_ckpt: true
+
+launcher:                        # when nproc_per_node > 1, _cli.py re-execs itself as
+  nproc_per_node: 2               # torchrun; no need to assemble the command by hand.
+  master_port: 29561              # matches the port this recipe used historically.
+
+max_steps: 2500000
+output_dir: outputs/train_dng/dng_FF
+wandb_name: rf_FF
+# Note: the example yaml in spec §5 wrote a top-level run_name: ff, but the current
+# _config.py::build_parser() has not registered --run_name yet (it belongs to the
+# follow-up design of the Task 15 CLI -- deriving output_dir/wandb_name/report_dir
+# from run_name). Writing that key now would only make config_to_args skip it as an
+# unknown field with a warnings.warn, producing no real flag, so it is not written
+# here; output_dir/wandb_name are hard-coded directly instead (verbatim-identical to
+# the values the historical script expanded to).

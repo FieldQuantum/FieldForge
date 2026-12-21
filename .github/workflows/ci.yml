@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      # Install the full dependency set exactly as in uv.lock (torch's cu128 wheel
+      # also runs on a CPU runner, it is just large), including the rl extra --
+      # otherwise the RL test that depends on the AMD library would be skipped.
+      - name: Sync locked environment
+        run: uv sync --frozen --extra rl --group dev
+
+      # tests/test_reproduction.py invokes the fieldforge CLI in subprocesses and runs
+      # SFT subset building and PT / SFT / CSP / eval / sample / RL once each (CPU,
+      # tiny model, about 3 minutes on a 16-core local machine).
+      - name: Tests
+        run: uv run --frozen pytest -q -p no:cacheprovider tests/
+
+  lint-and-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      # Install only the minimal dependencies needed to parse the configs -- installing
+      # the full torch/pymatgen takes over ten minutes, and the sole purpose of this
+      # job is "the configs do not rot". fieldforge.core._config imports
+      # common.checkpoint (pulls in torch + the model definitions) and datasets (pulls
+      # in torch/pymatgen) at the top, so we cannot simply
+      # `from fieldforge.core._config import load_config` -- the config check below
+      # inlines a minimal YAML-level implementation.
+      - name: Install minimal deps
+        run: uv pip install --system pyyaml ruff
+
+      - name: Lint (errors only)
+        run: ruff check --select F src/ tests/
+
+      # Kept manually consistent with the behavior of src/fieldforge/core/_config.py
+      # (no shared code, purely manual sync):
+      #   - _base_ recursive expansion uses a true deep merge (nested dicts merged
+      #     level by level, scalars/lists overridden as a whole), not a single-level
+      #     merge -- otherwise configs nested three or more levels deep would "look
+      #     merged but actually lose fields".
+      #   - _base_ cycle detection.
+      #   - Scientific-notation float patch: the float implicit resolver of PyYAML's
+      #     default SafeLoader requires the mantissa to contain a decimal point, so a
+      #     dot-less spelling like "1e-4" is parsed as a string rather than a float
+      #     ("2.0e-4" has a dot and is unaffected) -- learning rates in configs are
+      #     often written this way, a common landmine.
+      #   - _flatten's cross-group duplicate-key detection: when _config.py flattens a
+      #     config, group names do not become part of the flag name, so the same key
+      #     appearing under two groups overwrites itself; that is an error, not
+      #     "last one wins", and always raises. This step cannot be skipped:
+      #     every real call path in _cli.py (resolve/train/eval/sample) eventually
+      #     flattens the config once; validating only the _base_ expansion without
+      #     the name-collision check would miss this class of config error.
+      #
+      # If the semantics of load_config/_flatten/_yaml_safe_load in _config.py change,
+      # this inline implementation must be updated by hand to match; there is no
+      # import relationship between the two, and they will drift.
+      - name: All shipped configs must resolve
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          import yaml
+
+          BASE_KEY = "_base_"
+
+
+          class _SafeLoaderWithSciNotation(yaml.SafeLoader):
+              pass
+
+
+          _SafeLoaderWithSciNotation.add_implicit_resolver(
+              "tag:yaml.org,2002:float",
+              re.compile(
+                  r"""^(?:[-+]?(?:[0-9][0-9_]*)\.[0-9_]*(?:[eE][-+]?[0-9]+)?
+                          |[-+]?(?:[0-9][0-9_]*)(?:[eE][-+]?[0-9]+)
+                          |\.[0-9][0-9_]*(?:[eE][-+]?[0-9]+)?
+                          |[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*
+                          |[-+]?\.(?:inf|Inf|INF)
+                          |\.(?:nan|NaN|NAN))$""",
+                  re.X,
+              ),
+              list("-+0123456789."),
+          )
+
+
+          def yaml_safe_load(text):
+              return yaml.load(text, Loader=_SafeLoaderWithSciNotation)
+
+
+          def deep_merge(base, override):
+              out = dict(base)
+              for key, val in override.items():
+                  if isinstance(val, dict) and isinstance(out.get(key), dict):
+                      out[key] = deep_merge(out[key], val)
+                  else:
+                      out[key] = val
+              return out
+
+
+          def load_config(path, seen=frozenset()):
+              path = Path(path).resolve()
+              if path in seen:
+                  raise SystemExit(f"_base_ cycle detected at {path}")
+              raw = yaml_safe_load(path.read_text()) or {}
+              base_ref = raw.pop(BASE_KEY, None)
+              if base_ref is None:
+                  return raw
+              base = load_config(path.parent / base_ref, seen | {path})
+              return deep_merge(base, raw)
+
+
+          def flatten(cfg):
+              out = {}
+              seen_from = {}
+
+              def walk(node, group):
+                  for key, val in node.items():
+                      if isinstance(val, dict):
+                          walk(val, key)
+                      else:
+                          if key in out:
+                              raise SystemExit(
+                                  f"config key {key!r} appears in two places "
+                                  f"({seen_from[key] or '<top level>'} and "
+                                  f"{group or '<top level>'}); group names do not "
+                                  "become flag names, so a cross-group duplicate "
+                                  "silently overwrites -- rename or merge it."
+                              )
+                          out[key] = val
+                          seen_from[key] = group
+
+              walk(cfg, "")
+              return out
+
+          for p in sorted(Path("configs").rglob("*.yaml")):
+              flatten(load_config(p))   # expand _base_ + name-collision check; passes if no exception is raised
+              print(f"ok {p}")
+          PY

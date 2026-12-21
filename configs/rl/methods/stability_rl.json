@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "method_id": "mp20-o06-paper-v1",
+  "backbone": {
+    "name": "dng_FF_sft-qb-onhull00/checkpoints/step_0025000.pt",
+    "sha256": "aa1d7695e18bdaa61ddbd5b0cc1d98e7b4835c5d486755d7169c4555c43d1fed",
+    "initialization_weights": "ema",
+    "rl_checkpoint_weights": "regular",
+    "objective_compatibility": "rflow",
+    "rf_num_steps": 150
+  },
+  "training": {
+    "seeds": [42, 101, 157, 211],
+    "iterations": 40,
+    "checkpoint_iterations": [10, 20, 30, 40],
+    "batch_size": 96,
+    "inner_epochs": 1,
+    "learning_rate": 0.00008,
+    "eta": {"type": 0.15, "fractional": 0.15, "lattice": 0.15},
+    "kl_coefficient": 0.0005,
+    "ppo_clip_epsilon": 0.03,
+    "gradient_clip": 2.0,
+    "credit_timesteps": 25,
+    "credit_strategy": "stratified",
+    "reference_refresh_every": 5,
+    "fractional_log_probability": "minimum_image",
+    "reward_standardize": true
+  },
+  "reward": {
+    "stability": 1.0,
+    "metastable": 2.0,
+    "stable": 1.0,
+    "composition_valid": 1.0,
+    "creativity_amd": 1.5,
+    "composition_diversity": 1.0,
+    "structure_diversity": 0.25,
+    "direct_msun_product": 0.0
+  },
+  "evaluation": {
+    "protocol": "strict625",
+    "sample_mode": "regular",
+    "sample_seed": 21793,
+    "reported_aa_coords": [0, 4],
+    "selection_aa_coords": 4,
+    "post_selection_aa_coords": 0,
+    "aa_lattice": 0,
+    "rf_steps": 150,
+    "generated": 2500,
+    "relax_requested": 650,
+    "exact_cifs": 625,
+    "nequip_relax_steps": 200,
+    "minimum_mace_coverage": 0.8
+  },
+  "selection": {
+    "scope": "independent_per_training_seed",
+    "checkpoint_selection_uses": "AA4 only",
+    "primary": "MSUN + SUN",
+    "tie_breakers": ["MSUN", "Valid", "earlier_iteration"]
+  }
+}

@@ -1,0 +1,9 @@
+# Same warm start, low-hull subset and full MP-20 metric references as SFT.
+_base_: sft_dng.yaml
+
+optim:
+  compile_blocks: true
+  fused_adamw: true
+
+output_dir: outputs/train_dng/dng_FF_sft-lowhull_fast
+wandb_name: rf_FF_sft-lowhull_fast

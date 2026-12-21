@@ -1,0 +1,88 @@
+# configs/train/sft_dng.yaml
+# SFT post-training of the DNG main line (on-hull subset; the SFT_SET=lowhull recipe
+# from the historical training scripts).
+#
+# What it does: a weights-only warm start (`init_from`: loads model + EMA only;
+# optimizer / LR schedule are fresh, step starts from 0) from the trained DNG base
+# (step_1500000.pt of configs/train/dng.yaml), then a short fine-tune on the 5000
+# MP-20 train entries with the lowest e_above_hull.
+#
+# All differences vs. dng.yaml (everything else is verbatim-identical):
+#   ① init_from            the base ckpt (not resume: resume would continue from the
+#                           base's step/LR phase)
+#   ② data_root            the 5000-entry on-hull subset (directory layout identical
+#                           to data/mp20: raw/{train,val,test}.csv, val/test copied
+#                           verbatim from mp20)
+#   ③ metrics_data_root    🚨 must stay the full data/mp20: if the reference set for
+#                           novelty / uniqueness / wdist followed the 5000-entry
+#                           subset, the 22k structures that were filtered out would
+#                           be judged novel, and novel / UN / MSUN would all be
+#                           inflated and incomparable with the base. This value is
+#                           stored in the ckpt's model_args and inherited
+#                           automatically by offline evaluation.
+#   ④ lr 3e-5 / warmup 1000 / max_steps 50000 / ckpt_every 5000 / sample_frequency 5000
+#      5000 entries @ global batch 128 (2 GPUs × 64) → 50k steps = 1280 epochs;
+#      late-stage overfitting is expected, and the step for the reported numbers is
+#      picked by offline evaluation of the 10 step_*.pt files (configs/eval/dng.yaml,
+#      one by one).
+#   ⑤ best_ckpt: false     training-time MSUN checkpoint selection only starts after
+#                           no_thermo_before_steps (90000); within 50k steps the
+#                           selector falls back to val_loss -- but val is the full
+#                           mp20, which rewards "minimal drift from mp20", the
+#                           opposite of the SFT goal; best.pt would be meaningless.
+#
+# 10-seed LeMat pool (10 seeds × 1000 generated / 250 relaxed, intersection-protocol
+# MSUN; docs in the main experiment repository, docs/sft_campaign_2026-08.md):
+#   base FF@1.5M              MSUN 0.5532  SUN 0.1040  stable 0.1440  novel 0.8176
+#   + lowhull 5k SFT @20k     MSUN 0.5644  SUN 0.1564  stable 0.2208  novel 0.7840
+#   + random  5k SFT @10k     MSUN 0.5496  SUN 0.1044  stable 0.1460  novel 0.8024 (control)
+#   ⇒ the gain comes from the on-hull selection itself, not from the "cut to 5k +
+#   short fine-tune" procedure; the price is a drop in novel.
+#
+# Usage:
+#   fieldforge train -c configs/train/sft_dng.yaml
+#   Different base / subset: --set init_from=<ckpt> --set data.data_root=<subset_dir>
+#   (when changing the subset or the base, also change output_dir, otherwise
+#   auto-resume picks up the previous round's step_*.pt)
+#
+# Auto-resume: when output_dir already contains step_*.pt, training resumes from its
+#   own checkpoints (init_from is ignored); `--set resume=none` forces a fresh warm
+#   start from the base.
+
+_base_: ../base.yaml
+
+init_from: outputs/train_dng/dng_FF/checkpoints/step_1500000.pt
+
+data:
+  data_root: data/mp20_sft_lowhull        # 5000-entry on-hull subset, same layout as data/mp20
+  metrics_data_root: data/mp20            # 🚨 the reference set stays the full corpus (see above)
+  metrics_dataset_name: mp20
+
+model:
+  type_encoding: subatomic_tokenizer_pca_16
+  d_model: 512
+  use_mirage_infusion: true
+
+rf:
+  rf_train_noise_type: 0.05
+
+optim:
+  batch_size: 64
+  lr: 3.0e-5
+  lr_warmup_steps: 1000
+
+sampling:
+  sample_frequency: 5000
+
+checkpoint:
+  best_ckpt: false
+  best_ckpt_selector: dng_sample_msun
+  ckpt_every: 5000
+
+launcher:
+  nproc_per_node: 2
+  master_port: 29679
+
+max_steps: 50000
+output_dir: outputs/train_dng/dng_FF_sft-lowhull
+wandb_name: rf_FF_sft-lowhull

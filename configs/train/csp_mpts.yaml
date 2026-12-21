@@ -1,0 +1,98 @@
+# configs/train/csp_mpts.yaml
+# Final selected MPTS-52 CSP model (FF_csp_mpts). Together with csp_mp20.yaml it forms
+# the two CSP dataset main lines; both share the same ../base.yaml, and the
+# item-by-item difference table is at the end of csp_mp20.yaml.
+#
+# Recipe = the architecture of the MP-20 main line (csp_mp20.yaml), minus per-layer
+#          GEM, with the training noise switched to the lownoise sweet spot, on
+#          MPTS-52 (nmax 52):
+#          d1024 / 14L / 16H / shared GEM / one-hot atom encoding,
+#          training noise type-frac-lat = 0 / 0.10 / 0.20, lr 2e-4, warmup 5000,
+#          global batch 256 (2 GPUs × 128), weight decay 1e-2, 2.5M steps cosine
+#          annealing, EMA 0.9999.
+#
+# Reported numbers (best.pt = step 1,960,000, full test set 8096, 4 seeds full run,
+#       sampling side heun 150 steps / rf_readout_t 0.98):
+#   CSP@1   aa14   0.3155 / 0.0991
+#   CSP@20  aa12   0.3961 / 0.0952
+#   ⚠ Same as mp20: aa is a sampling-side hyperparameter re-swept per ckpt and is not
+#     written into ../eval/csp_mpts.yaml.
+#
+# The three changes relative to the MP-20 main line, and the evidence for each:
+#
+#   ① **gem_per_layer is left off** (deliberately; this is the largest architectural
+#      diff vs. the mp20 main line)
+#      The MPTS side has a repeatedly verified rule: **"sharpening" changes always
+#      turn negative on the denoising backbone** -- self_cond / lat_precond /
+#      gem_per_layer all three failed. Per-layer GEM is a net gain on mp20, but not
+#      once moved onto the MPTS + lownoise backbone. Simply omit it (argparse
+#      store_true, default False); do not get creative beyond leaving out
+#      gem_per_layer: false.
+#
+#   ② **Training noise 0.20/0.40 → 0.10/0.20 (the lownoise sweet spot)**
+#      All three rungs of the ladder have been swept; 0.10/0.20 gained +0.98pt MR
+#      (p=0.0021). **Do not touch these two values again.**
+#      🚨 Same iron rule as base.yaml: noise is injected only during training, never
+#      during sampling/generation.
+#
+#   ③ **type_encoding: atomic_number (one-hot), not pca_16**
+#      MPTS previously always used subatomic_tokenizer_pca_16. Evidence for switching
+#      to one-hot:
+#        - on mp20, one-hot measured stronger than pca_16 (all 7 paired MR deltas
+#          positive, RMSE mostly negative, sign test p<0.01);
+#        - one-hot is outside the reach of the "sharpening" rule in ①, so it does not
+#          trigger the negative turn;
+#        - the only historical MPTS run that tested one-hot was a three-in-one change
+#          (one-hot + removing distance_bias + compile, -0.21pt / p=0.56); what it
+#          rejected was that combination, not one-hot itself
+#          ⇒ a clean single-variable test had never been done before; this run fills
+#          that gap.
+#      🚨 Changing type_encoding changes the embedding dimensionality ⇒ **must train
+#         from scratch**; resuming a ckpt across encodings is invalid (the warm start
+#         in common/checkpoint.py raises an error and refuses).
+#
+# The remaining components (RF objective, logit time map, rope, sandwich-norm, EMA,
+# loss_weights, compile, etc.) are verbatim-identical to csp_mp20.yaml; the "trick"
+# list sections [A] [B] [C] are not repeated here -- read the copy in the
+# csp_mp20.yaml header (except the gem_per_layer item in A1, see ①).
+#
+# Auto-resume: resume is not hard-coded -- a runtime choice, not part of the recipe.
+# Multi-GPU: with launcher.nproc_per_node=2, _cli.py re-execs itself as torchrun.
+# ⚠ The global batch must stay 256: if the GPU count changes, change batch_size in
+#   step, otherwise the whole training dynamics change and the numbers become
+#   incomparable with the reported ones above (lr does not scale automatically).
+
+_base_: ../base.yaml
+
+data:
+  data_root: data/mpts_52
+  dataset_name: mpts_52
+  nmax: 52
+
+model:
+  type_encoding: atomic_number
+  d_model: 1024
+  # ⭐ gem_per_layer is deliberately unset -- see ① in the header. Shared GEM is this recipe's architecture.
+
+rf:
+  rf_train_noise_type: 0.0       # the one-hot type channel needs no training noise
+  rf_train_noise_frac: 0.10      # ⭐ overrides base's 0.20, lownoise sweet spot, see ② in the header
+  rf_train_noise_lat: 0.20       # ⭐ overrides base's 0.40, same as above
+
+optim:
+  batch_size: 128                # × nproc_per_node 2 = global 256
+  lr_warmup_steps: 5000
+  compile: true
+  compile_mode: reduce-overhead
+
+checkpoint:
+  best_ckpt_selector: auto
+
+launcher:
+  nproc_per_node: 2
+  master_port: 29667
+
+csp: true
+max_steps: 2500000
+output_dir: outputs/train_csp/FF_csp_mpts
+wandb_name: FF_csp_mpts

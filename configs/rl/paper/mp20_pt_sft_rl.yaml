@@ -1,0 +1,28 @@
+schema_version: 1
+name: mp20_o06_paper_reproduction
+artifact_root: artifacts
+defaults:
+  max_attempts: 2
+  stall_timeout_seconds: 14400
+  wall_timeout_seconds: 1209600
+candidates:
+  - id: O06_S42
+    queue: 0
+    command: [bash, "{campaign_root}/source_snapshot_v1/control/run_seed.sh"]
+    env: {TRAIN_SEED: "42", TAG: "{tag}", CAMPAIGN_ROOT: "{campaign_root}", SNAPSHOT: "{campaign_root}/source_snapshot_v1", TMPDIR: "/tmp/fieldforge/{tag}/O06_S42"}
+    completion_marker: "{campaign_root}/groups/O06_S42/GROUP_COMPLETE"
+  - id: O06_S101
+    queue: 1
+    command: [bash, "{campaign_root}/source_snapshot_v1/control/run_seed.sh"]
+    env: {TRAIN_SEED: "101", TAG: "{tag}", CAMPAIGN_ROOT: "{campaign_root}", SNAPSHOT: "{campaign_root}/source_snapshot_v1", TMPDIR: "/tmp/fieldforge/{tag}/O06_S101"}
+    completion_marker: "{campaign_root}/groups/O06_S101/GROUP_COMPLETE"
+  - id: O06_S157
+    queue: 2
+    command: [bash, "{campaign_root}/source_snapshot_v1/control/run_seed.sh"]
+    env: {TRAIN_SEED: "157", TAG: "{tag}", CAMPAIGN_ROOT: "{campaign_root}", SNAPSHOT: "{campaign_root}/source_snapshot_v1", TMPDIR: "/tmp/fieldforge/{tag}/O06_S157"}
+    completion_marker: "{campaign_root}/groups/O06_S157/GROUP_COMPLETE"
+  - id: O06_S211
+    queue: 3
+    command: [bash, "{campaign_root}/source_snapshot_v1/control/run_seed.sh"]
+    env: {TRAIN_SEED: "211", TAG: "{tag}", CAMPAIGN_ROOT: "{campaign_root}", SNAPSHOT: "{campaign_root}/source_snapshot_v1", TMPDIR: "/tmp/fieldforge/{tag}/O06_S211"}
+    completion_marker: "{campaign_root}/groups/O06_S211/GROUP_COMPLETE"

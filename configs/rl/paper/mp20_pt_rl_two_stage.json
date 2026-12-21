@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "route_id": "mp20-pt-rl-two-stage-paper-representative-v1",
+  "role": "historical PT-to-RL manuscript comparison; not the primary supported method",
+  "source_snapshot_git_head": "9c13e216593113cffec87a072fb8ee85d408424b",
+  "backbone": {
+    "name": "rf_v646_rope/checkpoints/step_2000000.pt",
+    "sha256": "b779a4a69102e59b5d3fe11eeb064054c19d5c7943959304aea47f7b9171bb02",
+    "initialization_weights": "ema"
+  },
+  "common_training": {
+    "iterations": 40,
+    "batch_size": 96,
+    "flow_steps": 50,
+    "learning_rate": 0.00008,
+    "eta": {"type": 0.20, "fractional": 0.20, "lattice": 0.20},
+    "fractional_log_probability": "minimum_image",
+    "credit_strategy": "stratified",
+    "advantage_grouping": "batch",
+    "advantage_shrinkage_prior": 8,
+    "reward_standardize": true,
+    "creativity_mode": "amd",
+    "validity_mode": "smact",
+    "reward_relaxation": {
+      "mode": "batch",
+      "steps": 50,
+      "deep_steps": 200,
+      "deep_cutoff_eV_per_atom": 0.15
+    },
+    "shared_reward_weights": {
+      "composition_valid": 1.0,
+      "creativity": 1.5,
+      "composition_diversity": 1.0,
+      "structure_diversity": 0.25
+    }
+  },
+  "stage1": {
+    "internal_recipe": "CNOETA",
+    "training_seed": 1021,
+    "base_sample_mode": "ema",
+    "inner_epochs": 2,
+    "kl_coefficient": 0.0005,
+    "ppo_clip_epsilon": 0.01,
+    "credit_timesteps": 16,
+    "gradient_clip": 1.0,
+    "reference_refresh_every": 10,
+    "reward_weights": {
+      "dense_stability": 0.0,
+      "metastable_event": 0.0,
+      "stable_event": 0.0,
+      "direct_msun_product": 0.5
+    },
+    "composition_valid_gate": true,
+    "checkpoint_rule": "train through iteration 40 and use iteration 40 directly; no Stage1 evaluation or selection",
+    "selected_iteration": 40,
+    "selected_checkpoint_sha256": "b8aa08ae9c21c6255bf38efca71f0f0415c65b56a05958d931e8a08b90c231fc"
+  },
+  "stage2": {
+    "internal_recipe": "O19",
+    "training_seed": 0,
+    "base_sample_mode": "regular",
+    "inner_epochs": 1,
+    "kl_coefficient": 0.003,
+    "ppo_clip_epsilon": 0.03,
+    "credit_timesteps": 25,
+    "gradient_clip": 2.0,
+    "reference_refresh_every": 5,
+    "reward_weights": {
+      "dense_stability": 1.0,
+      "metastable_event": 2.0,
+      "stable_event": 1.0,
+      "direct_msun_product": 0.0
+    },
+    "candidate_iterations": [10, 20, 30, 40],
+    "checkpoint_selection": {
+      "protocol": "AA4 strict-625",
+      "primary": "MSUN + SUN",
+      "tie_breakers": ["MSUN", "Valid", "earlier_iteration"]
+    },
+    "selected_iteration": 20,
+    "selected_checkpoint_sha256": "d26f45b687bd8f7da9578c377af185101a8d300eb892c52ca7b2ebffbdbcee95"
+  },
+  "paper_structure_export": {
+    "sample_mode": "regular",
+    "sampling_seeds": [21793, 24062, 24478, 36788, 49915, 55866, 57222, 69003, 82960, 92939],
+    "generated_per_seed": 1000,
+    "relaxed_per_seed": 250,
+    "total_relaxed_structures": 2500,
+    "rf_steps": 150,
+    "aa_coords": 4,
+    "aa_lattice": 0
+  }
+}
